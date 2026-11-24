@@ -11,6 +11,8 @@ import { findMatchingRuleCategory, sleep, stripHtml } from "./outlookSync";
 import { buildSenderIndex, searchTerms, matchSender, learnConfirmedSenders } from "./bankSenders";
 
 const FIRST_SYNC_LOOKBACK_DAYS = 7;
+/** Si Gemini falla (503/cuota) con un correo, la marca de lectura no avanza más allá de él, para reintentarlo en la siguiente vuelta. Tope: pasado este tiempo se da por perdido. */
+const MAX_RETRY_HOLD_MS = 3 * 3_600_000;
 
 type EmailAccountWithSenders = EmailAccount & { bankSenders: BankSender[]; user: User };
 
@@ -80,6 +82,7 @@ export async function syncGmailAccount(account: EmailAccountWithSenders): Promis
   }
 
   let createdCount = 0;
+  let retryFrom: Date | null = null; // correo más antiguo cuya lectura falló y debe reintentarse
 
   for (const id of messageIds) {
     // Prefijo "gmail:" para que el id nunca choque con ids de Outlook en rawEmailId.
@@ -111,6 +114,8 @@ export async function syncGmailAccount(account: EmailAccountWithSenders): Promis
       extracted = await extractTransactionFromEmail(bodyText, bank.displayName, categoryNames);
     } catch (err) {
       console.error(`Error extrayendo datos del correo ${id}:`, err);
+      const rcv = new Date(Number(msg.internalDate));
+      if (!isNaN(rcv.getTime()) && (!retryFrom || rcv < retryFrom)) retryFrom = rcv;
       await sleep(4500);
       continue;
     }
@@ -156,5 +161,8 @@ export async function syncGmailAccount(account: EmailAccountWithSenders): Promis
 
   console.log(`Cuenta Gmail ${account.emailAddress}: ${createdCount} transacciones nuevas creadas`);
 
-  await prisma.emailAccount.update({ where: { id: account.id }, data: { lastSyncedAt: new Date() } });
+  // Con un correo pendiente de reintento, la marca se queda antes de él (máx. MAX_RETRY_HOLD_MS); los ya registrados se saltan por rawEmailId.
+  const hold = retryFrom !== null && Date.now() - (retryFrom as Date).getTime() < MAX_RETRY_HOLD_MS;
+  if (retryFrom !== null && !hold) console.warn(`Correo sin leer tras ${MAX_RETRY_HOLD_MS / 3_600_000} h de reintentos; se da por perdido (${account.emailAddress}).`);
+  await prisma.emailAccount.update({ where: { id: account.id }, data: { lastSyncedAt: hold ? new Date((retryFrom as Date).getTime() - 2000) : new Date() } });
 }

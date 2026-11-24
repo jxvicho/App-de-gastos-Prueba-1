@@ -46,6 +46,8 @@ export function findMatchingRuleCategory(
 }
 
 const FIRST_SYNC_LOOKBACK_DAYS = 7;
+/** Si Gemini falla (503/cuota) con un correo, la marca de lectura no avanza más allá de él, para reintentarlo en la siguiente vuelta. Tope: pasado este tiempo se da por perdido. */
+const MAX_RETRY_HOLD_MS = 3 * 3_600_000;
 
 export function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -129,6 +131,7 @@ export async function syncOutlookAccount(account: EmailAccountWithSenders): Prom
     .filter((m) => !!m.match) as { message: any; match: NonNullable<ReturnType<typeof matchSender>> }[];
 
   let createdCount = 0;
+  let retryFrom: Date | null = null; // correo más antiguo cuya lectura falló y debe reintentarse
 
   for (const { message, match } of matchedMessages) {
     const bank = match.bank;
@@ -148,6 +151,8 @@ export async function syncOutlookAccount(account: EmailAccountWithSenders): Prom
       extracted = await extractTransactionFromEmail(bodyText, bank.displayName, categoryNames);
     } catch (err) {
       console.error(`Error extrayendo datos del correo ${message.id}:`, err);
+      const rcv = new Date(message.receivedDateTime);
+      if (!isNaN(rcv.getTime()) && (!retryFrom || rcv < retryFrom)) retryFrom = rcv;
       await sleep(4500);
       continue;
     }
@@ -204,8 +209,11 @@ export async function syncOutlookAccount(account: EmailAccountWithSenders): Prom
 
   console.log(`Cuenta ${account.emailAddress}: ${createdCount} transacciones nuevas creadas`);
 
+  // Con un correo pendiente de reintento, la marca se queda justo antes de él (máx. MAX_RETRY_HOLD_MS); los ya registrados se saltan por rawEmailId.
+  const hold = retryFrom !== null && Date.now() - (retryFrom as Date).getTime() < MAX_RETRY_HOLD_MS;
+  if (retryFrom !== null && !hold) console.warn(`Correo sin leer tras ${MAX_RETRY_HOLD_MS / 3_600_000} h de reintentos; se da por perdido (${account.emailAddress}).`);
   await prisma.emailAccount.update({
     where: { id: account.id },
-    data: { lastSyncedAt: new Date() },
+    data: { lastSyncedAt: hold ? new Date((retryFrom as Date).getTime() - 1000) : new Date() },
   });
 }
