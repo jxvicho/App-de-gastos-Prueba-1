@@ -9,6 +9,8 @@ import { emailSyncWorker } from "./queues/emailSyncWorker";
 import { scheduleEmailSyncRepeatable } from "./queues/emailSyncQueue";
 import { weeklyReportWorker } from "./queues/weeklyReportWorker";
 import { scheduleWeeklyReportRepeatable } from "./queues/weeklyReportQueue";
+import { monthlyReportWorker } from "./queues/monthlyReportWorker";
+import { scheduleMonthlyReportRepeatable } from "./queues/monthlyReportQueue";
 import { dailyReportWorker } from "./queues/dailyReportWorker";
 import { scheduleDailyReportRepeatable } from "./queues/dailyReportQueue";
 import { keepDatabaseAwake } from "./config/keepAlive";
@@ -145,6 +147,12 @@ scheduleWeeklyReportRepeatable().catch((err) => {
 });
 console.log("📊 Worker de reporte semanal activo");
 void weeklyReportWorker;
+
+scheduleMonthlyReportRepeatable().catch((err) => {
+  console.error("❌ No se pudo programar el reporte mensual:", err);
+});
+console.log("📆 Worker de reporte mensual activo (día 1, 8:00 Lima)");
+void monthlyReportWorker;
 
 scheduleDailyReportRepeatable().catch((err) => {
   console.error("❌ No se pudo programar el reporte diario:", err);

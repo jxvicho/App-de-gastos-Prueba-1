@@ -42,6 +42,8 @@ const envSchema = z.object({
   // (ver docs/plantillas-whatsapp.md). Si no existen en tu cuenta, el envío
   // fuera de ventana falla y queda registrado en el log.
   WHATSAPP_TEMPLATE_WEEKLY: z.string().default("gastia_resumen_semanal"),
+  // Plantilla del reporte mensual (vacía = fuera de la ventana de 24 h no se manda por WhatsApp; el chat web igual lo recibe).
+  WHATSAPP_TEMPLATE_MONTHLY: z.string().default(""),
   WHATSAPP_TEMPLATE_DAILY: z.string().default("gastia_resumen_diario"),
   WHATSAPP_TEMPLATE_LANG: z.string().default("es"),
   // Aviso por consumo (ventana de 24 h cerrada): 5 variables + botones "Anotar" / "Descartar".

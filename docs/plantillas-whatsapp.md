@@ -102,3 +102,14 @@ Variables en el `.env` (NUNCA se suben a git): `PAYMENTS_ENABLED`, `CULQI_PUBLIC
 3. En el CulqiPanel > Eventos > Webhooks, registra `https://<tu-dominio-ngrok>/api/billing/culqi-webhook/<CULQI_WEBHOOK_SECRET>` para los eventos de cargos (charge.creation.succeeded, charge.failed) y suscripciones.
 4. En el dashboard: Configuración > Plan y suscripción > elige plan y periodo > tarjeta de prueba de Culqi (4111 1111 1111 1111, cualquier fecha futura y CVV 123).
 5. Para ver un cobro fallido usa las tarjetas de prueba de rechazo de Culqi; tras 3 fallos el dashboard queda en solo lectura.
+
+
+## 6. gastia_resumen_mensual (Pro e Ilimitado)
+
+- **Variable de entorno:** `WHATSAPP_TEMPLATE_MONTHLY` (vacía = no se manda fuera de la ventana de 24 h).
+- **Idioma:** es · **Categoría pedida:** Utilidad (Meta puede reclasificarla como Marketing).
+- **Encabezado:** imagen (reporte mensual en PNG).
+- **Cuerpo:**
+  `Hola {{1}}, soy {{2}}. Este es tu resumen de {{3}}: gastaste {{4}}, ingresaste {{5}} y tu categoría con más gasto fue {{6}}. Revisa el detalle completo en tu dashboard de Gastia.`
+- **Ejemplos:** {{1}} Javier · {{2}} Monedita, tu gatito · {{3}} octubre 2026 · {{4}} S/ 2,900.00 · {{5}} S/ 4,200.00 · {{6}} Comida
+- **Envío:** día 1 de cada mes, 8:00 a. m. (Lima), con el mes completo anterior. Una vez por usuario y mes.

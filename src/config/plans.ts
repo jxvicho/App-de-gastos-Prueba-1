@@ -108,6 +108,7 @@ export interface PlanFeatures {
   autoRegister: boolean;
   /** Resumen diario por WhatsApp. */
   dailySummary: boolean;
+  monthlyReport: boolean; // reporte mensual con gráfico (día 1, 8:00 Lima): solo Pro e Ilimitado
   /** Alertas de gasto alto. */
   alerts: boolean;
   /** Crear categorías propias (renombrar/eliminar las propias va con esto). */
@@ -146,10 +147,10 @@ export const IP_REQUESTS_PER_MINUTE = 600;
 export const FREE_LIMIT = 5;
 
 export const PLAN_FEATURES: Record<Plan, PlanFeatures> = {
-  FREE: { emailSync: false, analysis: false, whatsapp: false, autoRegister: false, dailySummary: false, alerts: false, createCategories: false, perTxnWhatsapp: false, webChatDailyCap: 5, maxEmailAccounts: 0, premiumPets: false, chatMedia: false, maxRecurring: FREE_LIMIT, maxGoals: FREE_LIMIT, maxDebtsPerDirection: FREE_LIMIT, maxTxnPerMonth: 300, maxTxnPerHour: 60, writesPerMinute: 60 },
-  BASIC: { maxTxnPerMonth: 1500, maxTxnPerHour: 200, writesPerMinute: 120, emailSync: true, analysis: false, whatsapp: true, autoRegister: false, dailySummary: false, alerts: false, createCategories: true, perTxnWhatsapp: false, webChatDailyCap: WEB_CHAT_HARD_CAP_PER_USER, maxEmailAccounts: 2, premiumPets: true, chatMedia: true, maxRecurring: null, maxGoals: null, maxDebtsPerDirection: null },
-  PRO: { maxTxnPerMonth: 1500, maxTxnPerHour: 200, writesPerMinute: 120, emailSync: true, analysis: true, whatsapp: true, autoRegister: true, dailySummary: true, alerts: true, createCategories: true, perTxnWhatsapp: false, webChatDailyCap: WEB_CHAT_HARD_CAP_PER_USER, maxEmailAccounts: 2, premiumPets: true, chatMedia: true, maxRecurring: null, maxGoals: null, maxDebtsPerDirection: null },
-  UNLIMITED: { maxTxnPerMonth: 3000, maxTxnPerHour: 300, writesPerMinute: 180, emailSync: true, analysis: true, whatsapp: true, autoRegister: true, dailySummary: true, alerts: true, createCategories: true, perTxnWhatsapp: true, webChatDailyCap: WEB_CHAT_HARD_CAP_PER_USER, maxEmailAccounts: 2, premiumPets: true, chatMedia: true, maxRecurring: null, maxGoals: null, maxDebtsPerDirection: null },
+  FREE: { emailSync: false, analysis: false, whatsapp: false, autoRegister: false, dailySummary: false, monthlyReport: false, alerts: false, createCategories: false, perTxnWhatsapp: false, webChatDailyCap: 5, maxEmailAccounts: 0, premiumPets: false, chatMedia: false, maxRecurring: FREE_LIMIT, maxGoals: FREE_LIMIT, maxDebtsPerDirection: FREE_LIMIT, maxTxnPerMonth: 300, maxTxnPerHour: 60, writesPerMinute: 60 },
+  BASIC: { maxTxnPerMonth: 1500, maxTxnPerHour: 200, writesPerMinute: 120, emailSync: true, analysis: false, whatsapp: true, autoRegister: false, dailySummary: false, monthlyReport: false, alerts: false, createCategories: true, perTxnWhatsapp: false, webChatDailyCap: WEB_CHAT_HARD_CAP_PER_USER, maxEmailAccounts: 2, premiumPets: true, chatMedia: true, maxRecurring: null, maxGoals: null, maxDebtsPerDirection: null },
+  PRO: { maxTxnPerMonth: 1500, maxTxnPerHour: 200, writesPerMinute: 120, emailSync: true, analysis: true, whatsapp: true, autoRegister: true, dailySummary: true, monthlyReport: true, alerts: true, createCategories: true, perTxnWhatsapp: false, webChatDailyCap: WEB_CHAT_HARD_CAP_PER_USER, maxEmailAccounts: 2, premiumPets: true, chatMedia: true, maxRecurring: null, maxGoals: null, maxDebtsPerDirection: null },
+  UNLIMITED: { maxTxnPerMonth: 3000, maxTxnPerHour: 300, writesPerMinute: 180, emailSync: true, analysis: true, whatsapp: true, autoRegister: true, dailySummary: true, monthlyReport: true, alerts: true, createCategories: true, perTxnWhatsapp: true, webChatDailyCap: WEB_CHAT_HARD_CAP_PER_USER, maxEmailAccounts: 2, premiumPets: true, chatMedia: true, maxRecurring: null, maxGoals: null, maxDebtsPerDirection: null },
 };
 
 /** Planes visibles hoy en la web (Básico y Unlimited quedan ocultos; siguen existiendo para datos y overrides). */
