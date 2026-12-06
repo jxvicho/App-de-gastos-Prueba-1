@@ -63,6 +63,8 @@ adminRouter.get(
         use: "Aviso de consumo detectado que pide confirmar", when: "Solo con la ventana cerrada", plans: planList((p) => F[p].perTxnWhatsapp), enabled: !!env.WHATSAPP_TEMPLATE_TXN },
       { key: "AUTO_TXN", name: env.WHATSAPP_TEMPLATE_AUTO_TXN, lang: env.WHATSAPP_TEMPLATE_AUTO_TXN_LANG, header: "—", vars: 5, buttons: "Ninguno",
         use: "Aviso de consumo registrado automáticamente", when: "Solo con la ventana cerrada; sin plantilla el aviso queda en el chat web (se usa solo si la versión v2 no tiene nombre)", plans: planList((p) => F[p].perTxnWhatsapp && F[p].autoRegister), enabled: !!env.WHATSAPP_TEMPLATE_AUTO_TXN },
+      { key: "AUTO_TXN_V3", name: env.WHATSAPP_TEMPLATE_AUTO_TXN_V3, lang: env.WHATSAPP_TEMPLATE_AUTO_TXN_LANG, header: "—", vars: 6, buttons: "Ninguno",
+        use: "Aviso de consumo registrado automáticamente (mascota dentro del texto, categoría Utilidad)", when: "Reemplaza a v2 y v1 cuando tiene nombre; con la ventana cerrada", plans: planList((p) => F[p].perTxnWhatsapp && F[p].autoRegister), enabled: !!env.WHATSAPP_TEMPLATE_AUTO_TXN_V3 },
       { key: "AUTO_TXN_V2", name: env.WHATSAPP_TEMPLATE_AUTO_TXN_V2, lang: env.WHATSAPP_TEMPLATE_AUTO_TXN_LANG, header: "Texto con variable (título con la mascota)", vars: 6, buttons: "Ninguno",
         use: "Aviso de consumo registrado automáticamente (versión con el mismo formato del mensaje normal)", when: "Reemplaza a la plantilla de arriba cuando tiene nombre; con la ventana cerrada", plans: planList((p) => F[p].perTxnWhatsapp && F[p].autoRegister), enabled: !!env.WHATSAPP_TEMPLATE_AUTO_TXN_V2 },
       { key: "BILLING", name: env.WHATSAPP_TEMPLATE_BILLING, lang: env.WHATSAPP_TEMPLATE_LANG, header: "—", vars: 2, buttons: "Ninguno",

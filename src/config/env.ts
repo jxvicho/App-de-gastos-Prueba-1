@@ -55,6 +55,8 @@ const envSchema = z.object({
   WHATSAPP_TEMPLATE_AUTO_TXN_LANG: z.string().default("es_PE"),
   // Versión 2 de la plantilla (encabezado variable con la mascota + ícono de categoría). Si está vacía se usa la anterior.
   WHATSAPP_TEMPLATE_AUTO_TXN_V2: z.string().default(""),
+  // Versión 3 (Utilidad): mascota dentro del texto fijo, 6 variables [mascota, comercio, monto, categoría, fecha, banco]. Tiene prioridad sobre v2 y v1.
+  WHATSAPP_TEMPLATE_AUTO_TXN_V3: z.string().default(""),
   // true: el domingo solo se envía el reporte semanal (se omite el diario ese día).
   SUNDAY_MERGE_DAILY_INTO_WEEKLY: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
   // Chat web dentro del dashboard (misma lógica que el bot de WhatsApp). Apagado por defecto.

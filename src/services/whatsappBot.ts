@@ -3950,6 +3950,24 @@ export async function notifyAutoRegisteredTransaction(
     return;
   }
   // Ventana de 24 h cerrada: solo una plantilla aprobada puede salir. Sin plantilla configurada, el aviso queda en el chat web.
+  if (env.WHATSAPP_TEMPLATE_AUTO_TXN_V3) {
+    // v3 (Utilidad): sin encabezado; {{1}} = nombre de la mascota (o "Gastia" si no tiene), sin variables al inicio ni al final.
+    await sendTemplateMessage(
+      phoneNumber,
+      env.WHATSAPP_TEMPLATE_AUTO_TXN_V3,
+      env.WHATSAPP_TEMPLATE_AUTO_TXN_LANG,
+      [
+        petLabel ? `${petLabel.emoji} ${petLabel.name}` : "Gastia",
+        transaction.merchant || transaction.description || "Sin nombre",
+        formatAmount(transaction),
+        transaction.category?.name ?? "Sin categoría",
+        formatTxnDate(transaction),
+        transaction.bankKey ? formatBankLabel(transaction.bankKey) : "-",
+      ],
+      { kind: "txn_notification" }
+    );
+    return;
+  }
   if (env.WHATSAPP_TEMPLATE_AUTO_TXN_V2) {
     // v2: encabezado = título (con la mascota si tiene) y el ícono real de la categoría, igual que el mensaje normal.
     const catName = transaction.category?.name ?? "Sin categoría";

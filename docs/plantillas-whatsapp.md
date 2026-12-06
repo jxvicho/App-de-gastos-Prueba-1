@@ -80,6 +80,11 @@ si ese día no hubo gastos ni pendientes.
 - Ejemplos: encabezado `🐶 Pipo registró un movimiento automáticamente` · {{1}} Bembos · {{2}} S/ 28.50 · {{3}} 🍔 · {{4}} Restaurantes · {{5}} 01/11/2026 · {{6}} BCP
 - Cuando Meta la apruebe: poner `WHATSAPP_TEMPLATE_AUTO_TXN_V2=gastia_gasto_registrado_v2` en el `.env` y `docker compose restart backend`.
 
+### 3d. `gastia_gasto_registrado_v3` (reemplaza a la v2, que Meta reclasificó como Marketing y bloquea con el error 131049)
+- Utilidad, Español (PER) → `es_PE`. Nombre en `WHATSAPP_TEMPLATE_AUTO_TXN_V3` (tiene prioridad sobre v2 y v1; vacío = se usa la v2/v1).
+- Sin encabezado. Cuerpo: `✅ Movimiento registrado automáticamente por {{1}}` / `Comercio: {{2}}` / `Monto: {{3}}` / `Categoría: {{4}}` / `Fecha: {{5}}` / `Banco: {{6}}` / `Ya quedó anotado en tu dashboard.` (`{{1}}` = `🐶 Pipo`, o `Gastia` si no tiene mascota).
+- Enviada a revisión el 6-dic-2026. Al aprobarse (comprobar que Meta la deje en Utilidad): `WHATSAPP_TEMPLATE_AUTO_TXN_V3=gastia_gasto_registrado_v3` en el `.env` y `docker compose restart backend`.
+
 - Se usa para quien tiene plan Unlimited y registro automático. Con la ventana abierta se manda el mensaje normal. Sin esta plantilla, el aviso solo llega al chat web.
 
 ## 4. `gastia_cobro_fallido` (aviso de cobro fallido, solo cuando la ventana de 24 h está cerrada)
