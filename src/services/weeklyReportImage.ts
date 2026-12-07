@@ -1,362 +1,205 @@
-import { fmtNum } from "../utils/money";
 import { createCanvas, SKRSContext2D } from "@napi-rs/canvas";
 import type { WeeklyReportData } from "./weeklyReportData";
+import {
+  C, CONTENT_W, EMOJI_FONT, PADDING, WIDTH, card, drawFooterBrand, drawHeader, drawInsightBox, drawPill, drawText, fam, money, roundedRect,
+} from "./reportStyle";
 
-type TextAlign = "left" | "right" | "center";
+// Reporte semanal con el estilo del dashboard (paleta, Figtree y logo en reportStyle.ts).
 
-// Fuentes: "DejaVu Sans" para texto (soporta tildes/ñ), "Noto Color Emoji"
-// para los íconos de categoría — ambas se instalan a nivel de SO (ver
-// Dockerfile), @napi-rs/canvas las resuelve por nombre de familia vía
-// fontconfig, no hace falta registrar rutas a mano.
-const FONT = '"DejaVu Sans"';
-const EMOJI_FONT = '"Noto Color Emoji"';
-
-const WIDTH = 1080;
-const PADDING = 56;
-const CONTENT_W = WIDTH - PADDING * 2;
-
-const COLOR_BG = "#FAF9F6";
-const COLOR_CARD_BG = "#F1EFEA";
-const COLOR_TEXT = "#2B2B28";
-const COLOR_TEXT_SOFT = "#8A8A82";
-const COLOR_GOOD = "#3FA96B"; // más saturado que el pastel de Ingresos, para que el texto/arco se lea bien
-const COLOR_WARN = "#E0A03C";
-const COLOR_ACCENT_PEAK = "#4C6FE0"; // día pico en "Gasto por día"
-const COLOR_BAR_TRACK = "#E4E2DC";
-const COLOR_GAUGE_TRACK = "#E4E2DC";
-
-function roundedRect(ctx: SKRSContext2D, x: number, y: number, w: number, h: number, r: number) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
-
-function currencySymbol(currency: string): string {
-  return currency === "USD" ? "$" : "S/";
-}
-
-function money(amount: number, currency: string): string {
-  return `${currencySymbol(currency)} ${fmtNum(amount)}`;
-}
-
-function drawText(
-  ctx: SKRSContext2D,
-  text: string,
-  x: number,
-  y: number,
-  opts: { size: number; weight?: "normal" | "bold"; color?: string; align?: TextAlign; font?: string }
-) {
-  ctx.font = `${opts.weight === "bold" ? "bold " : ""}${opts.size}px ${opts.font ?? FONT}`;
-  ctx.fillStyle = opts.color ?? COLOR_TEXT;
-  ctx.textAlign = opts.align ?? "left";
-  ctx.textBaseline = "alphabetic";
-  ctx.fillText(text, x, y);
-}
-
-/** Tarjeta "Gastaste"/"Ingresaste" con monto y comparación vs. la semana pasada. */
 function drawSummaryCard(
-  ctx: SKRSContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  label: string,
-  amount: number,
-  changePct: number | null,
-  changeIsGoodWhenNegative: boolean,
-  noDataLabel: string,
-  currency: string
+  ctx: SKRSContext2D, x: number, y: number, w: number, h: number,
+  label: string, amount: number, changePct: number | null, goodWhenNegative: boolean,
+  noDataLabel: string, currency: string, amountColor: string
 ) {
-  roundedRect(ctx, x, y, w, h, 24);
-  ctx.fillStyle = COLOR_CARD_BG;
-  ctx.fill();
-
-  drawText(ctx, label, x + 28, y + 44, { size: 24, weight: "bold", color: COLOR_TEXT_SOFT });
-  drawText(ctx, money(amount, currency), x + 28, y + 96, { size: 40, weight: "bold" });
-
+  card(ctx, x, y, w, h);
+  drawText(ctx, label, x + 30, y + 46, { size: 22, weight: 700, color: C.inkSoft });
+  drawText(ctx, money(amount, currency), x + 30, y + 100, { size: 44, weight: 800, color: amountColor });
   if (amount === 0) {
-    drawText(ctx, noDataLabel, x + 28, y + 136, { size: 20, color: COLOR_TEXT_SOFT });
+    drawText(ctx, noDataLabel, x + 30, y + 140, { size: 20, weight: 600, color: C.inkFaint });
     return;
   }
-  if (changePct === null) {
-    return;
-  }
-  const isIncrease = changePct > 0;
-  const isGood = isIncrease ? !changeIsGoodWhenNegative : changeIsGoodWhenNegative;
-  const color = changePct === 0 ? COLOR_TEXT_SOFT : isGood ? COLOR_GOOD : COLOR_WARN;
-  const arrow = changePct === 0 ? "→" : isIncrease ? "↑" : "↓";
-  drawText(ctx, `${arrow} ${Math.abs(changePct)}% vs. sem. pasada`, x + 28, y + 136, { size: 20, weight: "bold", color });
+  if (changePct === null) return;
+  const inc = changePct > 0;
+  const good = inc ? !goodWhenNegative : goodWhenNegative;
+  const arrow = changePct === 0 ? "→" : inc ? "↑" : "↓";
+  drawPill(ctx, x + 30, y + 118, `${arrow} ${Math.abs(changePct)}% vs. sem. pasada`, changePct === 0 ? "neutral" : good ? "good" : "warn");
 }
 
 /** Donut de gastos por categoría + lista top 4 (+"Otras") con ícono real y monto. */
-function drawCategoryDonut(ctx: SKRSContext2D, x: number, y: number, w: number, data: WeeklyReportData): number {
-  drawText(ctx, "Gastos por categoría", x, y, { size: 28, weight: "bold" });
-  const top = y + 40;
-
-  const total = data.categoryBreakdown.reduce((acc, c) => acc + c.amount, 0);
-  const cx = x + 150;
-  const cy = top + 150;
+function drawCategoryCard(ctx: SKRSContext2D, x: number, y: number, w: number, data: WeeklyReportData): number {
+  const h = 400;
+  card(ctx, x, y, w, h);
+  drawText(ctx, "Gastos por categoría", x + 32, y + 52, { size: 28, weight: 800, color: C.navy });
+  const cx = x + 32 + 150;
+  const cy = y + 232;
   const outerR = 130;
-  const innerR = 78;
-
+  const innerR = 82;
+  const total = data.categoryBreakdown.reduce((a, c) => a + c.amount, 0);
   if (total <= 0) {
     ctx.beginPath();
     ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
-    ctx.fillStyle = COLOR_CARD_BG;
+    ctx.fillStyle = C.blue100;
     ctx.fill();
-    drawText(ctx, "Sin gastos", cx, cy + 8, { size: 20, color: COLOR_TEXT_SOFT, align: "center" });
+    drawText(ctx, "Sin gastos", cx, cy + 8, { size: 20, weight: 600, color: C.inkFaint, align: "center" });
   } else {
     if (data.categoryBreakdown.length === 1) {
-      // Con una sola categoría el "slice" ocupa el círculo completo (barrido
-      // de 2π). Skia (@napi-rs/canvas) no dibuja ese caso límite con el
-      // patrón moveTo(centro) + arc(inicio, inicio+2π) + closePath — normaliza
-      // los ángulos y el barrido efectivo queda en 0, así que el donut sale
-      // vacío. Con una sola categoría no hace falta "cuña": se rellena el
-      // círculo completo directamente con su color.
+      // Skia no dibuja el barrido completo de 2π con moveTo+arc: círculo directo.
       ctx.beginPath();
       ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
       ctx.fillStyle = data.categoryBreakdown[0].colorHex;
       ctx.fill();
     } else {
-      let startAngle = -Math.PI / 2;
+      let a = -Math.PI / 2;
       for (const c of data.categoryBreakdown) {
-        const slice = (c.amount / total) * Math.PI * 2;
+        const s = (c.amount / total) * Math.PI * 2;
         ctx.beginPath();
         ctx.moveTo(cx, cy);
-        ctx.arc(cx, cy, outerR, startAngle, startAngle + slice);
+        ctx.arc(cx, cy, outerR, a, a + s);
         ctx.closePath();
         ctx.fillStyle = c.colorHex;
         ctx.fill();
-        startAngle += slice;
+        a += s;
+      }
+      // Separadores blancos finos entre porciones
+      a = -Math.PI / 2;
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 4;
+      for (const c of data.categoryBreakdown) {
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(a) * outerR, cy + Math.sin(a) * outerR);
+        ctx.stroke();
+        a += (c.amount / total) * Math.PI * 2;
       }
     }
-    // Agujero del donut
     ctx.beginPath();
     ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
-    ctx.fillStyle = COLOR_BG;
+    ctx.fillStyle = "#ffffff";
     ctx.fill();
-    drawText(ctx, money(total, data.currency), cx, cy - 4, { size: 24, weight: "bold", align: "center" });
-    drawText(ctx, "total", cx, cy + 22, { size: 16, color: COLOR_TEXT_SOFT, align: "center" });
+    drawText(ctx, money(total, data.currency), cx, cy - 2, { size: 25, weight: 800, color: C.navy, align: "center" });
+    drawText(ctx, "total", cx, cy + 26, { size: 17, weight: 600, color: C.inkFaint, align: "center" });
   }
-
-  // Lista a la derecha del donut.
   const listX = x + 340;
-  let rowY = top + 20;
-  const rowH = 56;
+  let rowY = y + 120;
   data.categoryBreakdown.forEach((c) => {
     ctx.beginPath();
-    ctx.arc(listX + 12, rowY - 8, 10, 0, Math.PI * 2);
+    ctx.arc(listX + 10, rowY - 8, 9, 0, Math.PI * 2);
     ctx.fillStyle = c.colorHex;
     ctx.fill();
-    drawText(ctx, c.icon, listX + 34, rowY, { size: 24, font: EMOJI_FONT });
-    drawText(ctx, c.name, listX + 76, rowY, { size: 22 });
-    drawText(ctx, money(c.amount, data.currency), x + w, rowY, { size: 22, weight: "bold", align: "right" });
-    rowY += rowH;
+    drawText(ctx, c.icon, listX + 32, rowY, { size: 24, font: EMOJI_FONT });
+    drawText(ctx, c.name, listX + 72, rowY, { size: 23, weight: 600, color: C.ink });
+    drawText(ctx, money(c.amount, data.currency), x + w - 32, rowY, { size: 23, weight: 800, color: C.navy, align: "right" });
+    rowY += 56;
   });
-
-  return top + 300;
+  return y + h;
 }
 
 /** Barras Lunes-Domingo; el día pico se resalta y es el único con el monto exacto arriba. */
-function drawDayBars(ctx: SKRSContext2D, x: number, y: number, w: number, data: WeeklyReportData): number {
-  drawText(ctx, "Gasto por día", x, y, { size: 28, weight: "bold" });
-  const top = y + 40;
-  const chartH = 220;
-  const maxAmount = Math.max(...data.dayTotals.map((d) => d.amount), 1);
-
-  const gap = 24;
-  const barW = (w - gap * 6) / 7;
-
+function drawDayCard(ctx: SKRSContext2D, x: number, y: number, w: number, data: WeeklyReportData): number {
+  const h = 370;
+  card(ctx, x, y, w, h);
+  drawText(ctx, "Gasto por día", x + 32, y + 52, { size: 28, weight: 800, color: C.navy });
+  const innerX = x + 36;
+  const innerW = w - 72;
+  const top = y + 100;
+  const chartH = 190;
+  const max = Math.max(...data.dayTotals.map((d) => d.amount), 1);
+  const gap = 22;
+  const barW = (innerW - gap * 6) / 7;
+  ctx.strokeStyle = C.line;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(innerX, top + chartH + 6);
+  ctx.lineTo(innerX + innerW, top + chartH + 6);
+  ctx.stroke();
   data.dayTotals.forEach((d, i) => {
-    const bx = x + i * (barW + gap);
-    const isPeak = i === data.peakDayIndex;
-    const barH = Math.max(6, (d.amount / maxAmount) * chartH);
-    const by = top + chartH - barH;
-
-    if (isPeak) {
-      drawText(ctx, money(d.amount, data.currency), bx + barW / 2, by - 14, { size: 18, weight: "bold", color: COLOR_ACCENT_PEAK, align: "center" });
-    }
-
-    roundedRect(ctx, bx, by, barW, barH, 10);
-    ctx.fillStyle = isPeak ? COLOR_ACCENT_PEAK : COLOR_BAR_TRACK;
+    const bx = innerX + i * (barW + gap);
+    const peak = i === data.peakDayIndex;
+    const bh = Math.max(8, (d.amount / max) * chartH);
+    const by = top + chartH - bh;
+    if (peak) drawText(ctx, money(d.amount, data.currency), bx + barW / 2, by - 14, { size: 19, weight: 800, color: C.blue600, align: "center" });
+    roundedRect(ctx, bx, by, barW, bh, 10);
+    if (peak) {
+      const g = ctx.createLinearGradient(0, by, 0, by + bh);
+      g.addColorStop(0, C.blue500);
+      g.addColorStop(1, C.blue700);
+      ctx.fillStyle = g;
+    } else ctx.fillStyle = C.blue200;
     ctx.fill();
-
-    const dayShort = d.label.slice(0, 3);
-    drawText(ctx, dayShort, bx + barW / 2, top + chartH + 34, {
-      size: 18,
-      color: isPeak ? COLOR_ACCENT_PEAK : COLOR_TEXT_SOFT,
-      weight: isPeak ? "bold" : "normal",
-      align: "center",
+    drawText(ctx, d.label.slice(0, 3), bx + barW / 2, top + chartH + 40, {
+      size: 19, weight: peak ? 800 : 600, color: peak ? C.blue600 : C.inkFaint, align: "center",
     });
   });
-
-  return top + chartH + 60;
+  return y + h;
 }
 
 /** Medidor tipo velocímetro (semicírculo) del % de presupuesto semanal usado. */
-function drawBudgetGauge(ctx: SKRSContext2D, x: number, y: number, w: number, data: WeeklyReportData): number {
-  drawText(ctx, "Presupuesto semanal", x, y, { size: 28, weight: "bold" });
-  const top = y + 40;
-
-  const weeklyBudget = data.weeklyBudget!;
-  const pct = weeklyBudget > 0 ? data.totalExpense / weeklyBudget : 0;
-  const overBudget = data.totalExpense > weeklyBudget;
-  const color = overBudget ? COLOR_WARN : COLOR_GOOD;
-
+function drawBudgetCard(ctx: SKRSContext2D, x: number, y: number, w: number, data: WeeklyReportData): number {
+  const h = 380;
+  card(ctx, x, y, w, h);
+  drawText(ctx, "Presupuesto semanal", x + 32, y + 52, { size: 28, weight: 800, color: C.navy });
+  const budget = data.weeklyBudget!;
+  const pct = budget > 0 ? data.totalExpense / budget : 0;
+  const over = data.totalExpense > budget;
+  const color = over ? C.amber : C.green600;
   const cx = x + w / 2;
-  const cy = top + 190;
-  const r = 160;
-  const lineWidth = 32;
-
-  // Track completo (semicírculo de 180° a 360°, o sea de izquierda a derecha por arriba)
+  const cy = y + 238;
+  const r = 150;
+  const lw = 30;
   ctx.lineCap = "round";
   ctx.beginPath();
   ctx.arc(cx, cy, r, Math.PI, Math.PI * 2);
-  ctx.strokeStyle = COLOR_GAUGE_TRACK;
-  ctx.lineWidth = lineWidth;
+  ctx.strokeStyle = C.blue100;
+  ctx.lineWidth = lw;
   ctx.stroke();
-
   // Arco de progreso, capado visualmente en 100% (si se pasó, el texto ya lo aclara).
-  const progress = Math.min(pct, 1);
   ctx.beginPath();
-  ctx.arc(cx, cy, r, Math.PI, Math.PI + Math.PI * progress);
+  ctx.arc(cx, cy, r, Math.PI, Math.PI + Math.PI * Math.min(pct, 1));
   ctx.strokeStyle = color;
-  ctx.lineWidth = lineWidth;
+  ctx.lineWidth = lw;
   ctx.stroke();
-
-  drawText(ctx, `${Math.round(pct * 100)}%`, cx, cy - 10, { size: 52, weight: "bold", align: "center", color });
-  drawText(ctx, "usado", cx, cy + 24, { size: 18, color: COLOR_TEXT_SOFT, align: "center" });
-
-  const diff = Math.abs(weeklyBudget - data.totalExpense);
-  const diffLabel = overBudget ? `Te pasaste por ${money(diff, data.currency)}` : `Te quedan ${money(diff, data.currency)}`;
-  drawText(ctx, diffLabel, cx, cy + 70, { size: 22, weight: "bold", align: "center", color });
-
-  return cy + 110;
+  drawText(ctx, `${Math.round(pct * 100)}%`, cx, cy - 8, { size: 56, weight: 800, color, align: "center" });
+  drawText(ctx, "usado", cx, cy + 24, { size: 19, weight: 600, color: C.inkFaint, align: "center" });
+  const diff = Math.abs(budget - data.totalExpense);
+  drawText(ctx, over ? `Te pasaste por ${money(diff, data.currency)}` : `Te quedan ${money(diff, data.currency)}`, cx, cy + 74, { size: 24, weight: 800, color, align: "center" });
+  return y + h;
 }
 
-function drawFooter(ctx: SKRSContext2D, x: number, y: number, w: number, data: WeeklyReportData): number {
+function insightText(data: WeeklyReportData): string {
   const parts: string[] = [];
-  if (data.topCategory) {
-    // El ícono va aparte en su propia columna (a la izquierda) — no se repite
-    // acá porque el texto usa la fuente de letras (sin glifos de emoji).
-    parts.push(`${data.topCategory.name} fue tu categoría con más gasto esta semana — ${data.topCategory.pct}% del total.`);
-  }
-  if (data.peakDay) {
-    parts.push(`El ${data.peakDay.label.toLowerCase()} concentró tu mayor gasto diario, con ${money(data.peakDay.amount, data.currency)}.`);
-  }
-  if (parts.length === 0) {
-    parts.push("No tuviste gastos confirmados esta semana.");
-  }
-  const text = parts.join(" ");
-
-  // Columna de ícono aparte (ancho fijo) para que nunca choque con el texto,
-  // que empieza después de esa columna con su propio margen.
-  const iconColW = 84;
-  const textX = x + iconColW;
-  const textMaxWidth = w - iconColW - 32;
-  const lineHeight = 30;
-
-  ctx.font = `20px ${FONT}`;
-  const lines = wrapLines(ctx, text, textMaxWidth);
-  const textBlockH = lines.length * lineHeight;
-  const boxH = Math.max(120, textBlockH + 64);
-
-  roundedRect(ctx, x, y, w, boxH, 20);
-  ctx.fillStyle = COLOR_CARD_BG;
-  ctx.fill();
-
-  drawText(ctx, data.topCategory?.icon ?? "📊", x + iconColW / 2, y + boxH / 2 + 14, { size: 36, font: EMOJI_FONT, align: "center" });
-
-  let lineY = y + (boxH - textBlockH) / 2 + 22;
-  ctx.font = `20px ${FONT}`;
-  ctx.fillStyle = COLOR_TEXT;
-  ctx.textAlign = "left";
-  lines.forEach((line) => {
-    ctx.fillText(line, textX, lineY);
-    lineY += lineHeight;
-  });
-
-  return y + boxH;
-}
-
-/** Parte `text` en líneas que entran en `maxWidth` con la fuente ya seteada en `ctx`. */
-function wrapLines(ctx: SKRSContext2D, text: string, maxWidth: number): string[] {
-  const words = text.split(" ");
-  const lines: string[] = [];
-  let line = "";
-  for (const word of words) {
-    const test = line ? `${line} ${word}` : word;
-    if (ctx.measureText(test).width > maxWidth && line) {
-      lines.push(line);
-      line = word;
-    } else {
-      line = test;
-    }
-  }
-  if (line) lines.push(line);
-  return lines;
+  if (data.topCategory) parts.push(`${data.topCategory.name} fue tu categoría con más gasto esta semana — ${data.topCategory.pct}% del total.`);
+  if (data.peakDay) parts.push(`El ${data.peakDay.label.toLowerCase()} concentró tu mayor gasto diario, con ${money(data.peakDay.amount, data.currency)}.`);
+  if (parts.length === 0) parts.push("No tuviste gastos confirmados esta semana.");
+  return parts.join(" ");
 }
 
 /**
- * Dibuja el reporte semanal completo (Parte 2 del diseño validado) y
- * devuelve el PNG como Buffer, listo para subir a WhatsApp. Alto dinámico:
- * la sección de presupuesto se omite del todo si el usuario no tiene uno
- * configurado ese mes (no un 0%/S/0 engañoso).
+ * Dibuja el reporte semanal completo y devuelve el PNG como Buffer, listo para subir a WhatsApp.
+ * Alto dinámico: la sección de presupuesto se omite si el usuario no tiene uno configurado ese mes.
  */
 export function buildWeeklyReportImage(data: WeeklyReportData): Buffer {
-  const hasBudgetSection = data.weeklyBudget !== null;
-  const height = hasBudgetSection ? 1620 : 1320;
-
-  const canvas = createCanvas(WIDTH, height);
+  const hasBudget = data.weeklyBudget !== null;
+  const maxH = hasBudget ? 1900 : 1500;
+  const canvas = createCanvas(WIDTH, maxH);
   const ctx = canvas.getContext("2d");
+  ctx.fillStyle = C.bg;
+  ctx.fillRect(0, 0, WIDTH, maxH);
 
-  ctx.fillStyle = COLOR_BG;
-  ctx.fillRect(0, 0, WIDTH, height);
+  let y = drawHeader(ctx, { tag: "Resumen semanal", title: `Hola ${data.userName}, así te fue esta semana`, subtitle: data.weekLabel }) + 30;
+  const gap = 24;
+  const cw = (CONTENT_W - gap) / 2;
+  const ch = 176;
+  drawSummaryCard(ctx, PADDING, y, cw, ch, "Gastaste", data.totalExpense, data.expenseChangePct, true, "sin gastos", data.currency, C.navy);
+  drawSummaryCard(ctx, PADDING + cw + gap, y, cw, ch, "Ingresaste", data.totalIncome, data.totalIncome === 0 ? null : data.incomeChangePct, false, "sin ingresos", data.currency, C.green600);
+  y += ch + 28;
+  y = drawCategoryCard(ctx, PADDING, y, CONTENT_W, data) + 28;
+  y = drawDayCard(ctx, PADDING, y, CONTENT_W, data) + 28;
+  if (hasBudget) y = drawBudgetCard(ctx, PADDING, y, CONTENT_W, data) + 28;
+  y = drawInsightBox(ctx, PADDING, y, CONTENT_W, insightText(data), data.topCategory?.icon ?? "📊") + 36;
+  drawFooterBrand(ctx, y);
 
-  // 1) Encabezado
-  let cursorY = PADDING + 36;
-  drawText(ctx, `Hola ${data.userName}, así te fue esta semana`, PADDING, cursorY, { size: 34, weight: "bold" });
-  cursorY += 34;
-  drawText(ctx, data.weekLabel, PADDING, cursorY, { size: 22, color: COLOR_TEXT_SOFT });
-  cursorY += 40;
-
-  // 2) Tarjetas Gastaste / Ingresaste
-  const cardGap = 24;
-  const cardW = (CONTENT_W - cardGap) / 2;
-  const cardH = 176;
-  drawSummaryCard(ctx, PADDING, cursorY, cardW, cardH, "Gastaste", data.totalExpense, data.expenseChangePct, true, "sin gastos", data.currency);
-  drawSummaryCard(
-    ctx,
-    PADDING + cardW + cardGap,
-    cursorY,
-    cardW,
-    cardH,
-    "Ingresaste",
-    data.totalIncome,
-    data.totalIncome === 0 ? null : data.incomeChangePct,
-    false,
-    "sin ingresos",
-    data.currency
-  );
-  cursorY += cardH + 56;
-
-  // 3) Gastos por categoría
-  cursorY = drawCategoryDonut(ctx, PADDING, cursorY, CONTENT_W, data) + 20;
-
-  // 4) Gasto por día
-  cursorY = drawDayBars(ctx, PADDING, cursorY, CONTENT_W, data) + 20;
-
-  // 5) Presupuesto semanal (omitido si no hay presupuesto configurado)
-  if (hasBudgetSection) {
-    cursorY = drawBudgetGauge(ctx, PADDING, cursorY, CONTENT_W, data) + 30;
-  }
-
-  // 6) Pie de página
-  drawFooter(ctx, PADDING, cursorY, CONTENT_W, data);
-
-  return canvas.toBuffer("image/png");
+  const finalH = Math.min(maxH, Math.ceil(y + 30));
+  const out = createCanvas(WIDTH, finalH);
+  out.getContext("2d").drawImage(canvas, 0, 0);
+  return out.toBuffer("image/png");
 }

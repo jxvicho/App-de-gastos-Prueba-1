@@ -20,6 +20,7 @@ services:
       - ./src:/app/src
       - ./prisma:/app/prisma
       - ./public:/app/public
+      - ./assets:/app/assets
     depends_on:
       - postgres
       - redis
