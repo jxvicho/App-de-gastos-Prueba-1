@@ -46,13 +46,15 @@ app.use(
 app.use(cors({ origin: env.DASHBOARD_BASE_URL, credentials: true }));
 // Cuerpo JSON acotado: 50 kb en la API normal (un movimiento pesa menos de 1 kb); los webhooks de Meta y Culqi
 // pueden traer más y se firman, así que tienen su propio tope.
+// Solo parseamos como JSON lo que dice serlo: las fotos y notas de voz del chat (image/*, audio/*) las lee su propia ruta.
+const isJsonRequest = (req: { headers: Record<string, unknown> }) => /\bjson\b/i.test(String(req.headers["content-type"] ?? ""));
 app.use(
   express.json({
     limit: JSON_BODY_LIMIT,
     // Guardamos el buffer crudo del body: el webhook de WhatsApp firma el
     // payload exacto que Meta envía, y validar contra el JSON re-serializado
     // por Express (distinto orden de keys/espacios) rompería la firma HMAC.
-    type: (req) => !isWebhookPath(req.url ?? ""),
+    type: (req) => !isWebhookPath(req.url ?? "") && isJsonRequest(req),
     verify: (req, _res, buf) => {
       (req as express.Request).rawBody = buf;
     },
@@ -61,7 +63,7 @@ app.use(
 app.use(
   express.json({
     limit: WEBHOOK_BODY_LIMIT,
-    type: (req) => isWebhookPath(req.url ?? ""),
+    type: (req) => isWebhookPath(req.url ?? "") && isJsonRequest(req),
     verify: (req, _res, buf) => {
       (req as express.Request).rawBody = buf;
     },

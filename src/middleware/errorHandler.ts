@@ -22,6 +22,10 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     return res.status(422).json({ error: err.issues[0]?.message || "Datos inválidos" });
   }
 
+  if ((err as { type?: string })?.type === "entity.too.large") {
+    return res.status(413).json({ error: "El archivo o los datos enviados son demasiado grandes" });
+  }
+
   console.error("Error no controlado:", err);
   return res.status(500).json({ error: "Error interno del servidor" });
 }
